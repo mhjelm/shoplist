@@ -42,6 +42,10 @@ Bug tracker for shoplist — the single source of truth for known **functional**
   When triaging logs, `query-logs.mjs --ev` is **exact-match** (won't catch `unfurl.result` via `--ev unfurl`) —
   filter unfurl rows by `ev` prefix in `--json` output instead.
 
+---
+
+## Fixed
+
 ### BUG-003 — Cross-owner writes on a shared list don't bump `last_activity` → silent sync miss
 - **Status:** fixed 2026-06-18 (migration `0033_fix_bump_list_activity_security_definer.sql`, applied).
 - **Reported:** 2026-06-18
@@ -70,10 +74,6 @@ Bug tracker for shoplist — the single source of truth for known **functional**
   (keeping the `last_activity_by` behaviour) and **heals** stale rows by bumping `last_activity` up to each
   list's newest item write. Regression guard: `tests/db/triggerSecurity.test.ts` asserts the effective
   (last) definition of every cross-user trigger function is SECURITY DEFINER — would have caught 0019.
-
----
-
-## Fixed
 
 ### BUG-002 — Server-side `log.*` never reached the durable `app_logs` table
 - **Status:** fixed — 2026-06-18 (root cause was misdiagnosed twice before).
