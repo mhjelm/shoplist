@@ -1,5 +1,3 @@
-import { isValidNoteColor } from './noteColors'
-
 // Pure helper extracted from the updateItem server action so the field
 // allow-list (which silently dropped is_checked in the past) can be unit-tested.
 //
@@ -19,8 +17,6 @@ export interface ItemUpdatePatch {
   // Notes-list fields (migration 0029). Explicit null clears the column.
   url?: string | null
   note?: string | null
-  // Scrapbook card colour (migration 0035). Unknown slug or null clears it.
-  color?: string | null
 }
 
 export function buildItemUpdatePayload(patch: ItemUpdatePatch): Record<string, unknown> {
@@ -36,7 +32,5 @@ export function buildItemUpdatePayload(patch: ItemUpdatePatch): Record<string, u
   // Notes fields: trim, empty → null (clears the link / body).
   if ('url' in patch) update.url = patch.url?.trim() || null
   if ('note' in patch) update.note = patch.note?.trim() || null
-  // Never forward a free-form colour: anything outside the preset set → null.
-  if ('color' in patch) update.color = isValidNoteColor(patch.color) ? patch.color : null
   return update
 }

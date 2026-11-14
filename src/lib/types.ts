@@ -43,9 +43,6 @@ export interface Item {
   // Notes-list fields (null/ignored for other kinds). See migration 0029.
   url: string | null
   note: string | null
-  // Scrapbook card background colour slug (migration 0035; see noteColors.ts).
-  // Optional so pre-existing fixtures/rows without the column stay valid.
-  color?: string | null
 }
 
 export type Theme = 'light' | 'dark' | 'shoplist' | 'polar' | 'dusk' | 'editorial'

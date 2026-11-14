@@ -28,9 +28,6 @@ export interface LocalItem {
   // Notes-list fields (null/ignored for other kinds). See migration 0029.
   url: string | null
   note: string | null
-  // Scrapbook card colour slug (migration 0035). Optional: rows cached before
-  // the column existed simply lack it (→ default surface).
-  color?: string | null
   _pending_local_updated_at?: number
 }
 
