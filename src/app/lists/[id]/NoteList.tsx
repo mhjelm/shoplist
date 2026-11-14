@@ -6,6 +6,7 @@ import type { LocalItem } from '@/lib/db/types'
 import { localDB } from '@/lib/db/local'
 import { isNewSinceVisit } from '@/lib/listsUnread'
 import { isUrl, splitNoteText } from '@/lib/notesView'
+import { NOTE_COLORS, type NoteColor } from '@/lib/noteColors'
 import { useRevealFx } from '@/lib/useRevealFx'
 import { useSyncState } from '@/lib/sync/engine'
 import { log } from '@/lib/log'
@@ -82,6 +83,21 @@ export default function NoteList({ list, listId, currentUserId, lastViewedAt, av
   const allSelected = items.length > 0 && selectedIds.size === items.length
   function toggleSelectAll() {
     setSelectedIds(allSelected ? new Set() : new Set(items.map(i => i.id)))
+  }
+
+  // Give every selected scrap a preset background colour (null = remove).
+  // Goes through the outbox like any edit, so it works offline and syncs to
+  // everyone sharing the list.
+  async function handleSetColor(color: NoteColor | null) {
+    const ids = [...selectedIds]
+    if (ids.length === 0) return
+    try {
+      await Promise.all(ids.map(id => muUpdateItem(listId, id, { color })))
+      setToast(color ? `Färgade ${ids.length} ${ids.length === 1 ? 'scrap' : 'scraps'} ✓` : 'Tog bort färg ✓')
+      setSelecting(false) // also clears selection via the derived effect
+    } catch (e) {
+      log.warn('notes.color_failed', { error: e instanceof Error ? e.message : String(e), count: ids.length })
+    }
   }
 
   // Copy selected scraps into the chosen shopping list. Representation A:
@@ -220,7 +236,7 @@ export default function NoteList({ list, listId, currentUserId, lastViewedAt, av
   }
 
   return (
-    <div className={`space-y-6${revealFx ? ' ' + revealFx : ''}${selecting ? ' pb-24' : ''}`}>
+    <div className={`space-y-6${revealFx ? ' ' + revealFx : ''}${selecting ? ' pb-36' : ''}`}>
       {!selecting && (
       <form onSubmit={handleAdd} className="flex flex-col gap-2">
         <div className="relative">
@@ -282,7 +298,7 @@ export default function NoteList({ list, listId, currentUserId, lastViewedAt, av
       {selecting && (
         <div className="flex items-center justify-between gap-3">
           <p className="min-w-0 text-sm font-medium text-gray-700 dark:text-gray-300">
-            Välj scraps att kopiera till en handlingslista.
+            Välj scraps att färga eller kopiera till en handlingslista.
           </p>
           <button
             type="button"
@@ -320,6 +336,37 @@ export default function NoteList({ list, listId, currentUserId, lastViewedAt, av
 
       {selecting && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-gray-800 dark:bg-gray-900/95">
+          <div
+            role="group"
+            aria-label="Bakgrundsfärg"
+            className="mx-auto mb-3 flex max-w-lg items-center gap-2"
+          >
+            <span className="mr-1 text-sm text-gray-600 dark:text-gray-400">Färg</span>
+            {NOTE_COLORS.map(c => (
+              <button
+                key={c.slug}
+                type="button"
+                disabled={selectedIds.size === 0}
+                onClick={() => handleSetColor(c.slug)}
+                aria-label={`Färga ${c.label}`}
+                title={c.label}
+                style={{ backgroundColor: c.bg, borderColor: c.border }}
+                className="h-8 w-8 shrink-0 rounded-full border-2 transition-transform hover:scale-110 disabled:opacity-40 disabled:hover:scale-100"
+              />
+            ))}
+            <button
+              type="button"
+              disabled={selectedIds.size === 0}
+              onClick={() => handleSetColor(null)}
+              aria-label="Ta bort färg"
+              title="Ingen färg"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-gray-300 bg-white text-gray-400 transition-transform hover:scale-110 disabled:opacity-40 disabled:hover:scale-100 dark:border-gray-600 dark:bg-gray-900"
+            >
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
           <div className="mx-auto flex max-w-lg items-center gap-3">
             <span className="flex-1 text-sm text-gray-600 dark:text-gray-400">
               {selectedIds.size} {selectedIds.size === 1 ? 'markerad' : 'markerade'}

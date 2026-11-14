@@ -12,7 +12,7 @@ None.
 
 > `0034_explicit_table_grants.sql` is deliberately **not applied** to prod — it's a no-op there (existing tables keep their legacy grants); it only matters when rebuilding the schema from migrations (new project / preview branch / `db reset`).
 
-> Migrations `0025`–`0033` are all applied (`0033` restored `security definer` on `bump_list_activity()` — BUG-003; regression-guarded by `tests/db/triggerSecurity.test.ts`) (history in `docs/PLAN-ARCHIVE.md` and the migration files themselves).
+> Migrations `0025`–`0033` and `0035` (Scrapbook card colour) are all applied (`0033` restored `security definer` on `bump_list_activity()` — BUG-003; regression-guarded by `tests/db/triggerSecurity.test.ts`) (history in `docs/PLAN-ARCHIVE.md` and the migration files themselves).
 
 > Signup is now invitation-only (done 2026-05-17). See `docs/how-to-add-new-user.html` for the invite flow and how to re-enable public signup if ever needed.
 
@@ -138,9 +138,9 @@ Full detail (sort views, file inventory, `get_list_people` RPC, `/lists` Mixed·
 
 ### Scrapbook (notes) lists (`kind === 'notes'`)
 
-The third `lists.kind` value `'notes'` (migration `0029`), UI name **"Scrapbook"**: a freeform newest-first feed of saved scraps — typed notes, voice memos, and links. Like task lists it reuses the whole sync substrate unchanged and is a **page-level branch** in `page.tsx`. Two notes-only columns (0029): `url` (the link) and `note` (a longer body); `name` is the title, `picture_url` the unfurled/photo image.
+The third `lists.kind` value `'notes'` (migration `0029`), UI name **"Scrapbook"**: a freeform newest-first feed of saved scraps — typed notes, voice memos, and links. Like task lists it reuses the whole sync substrate unchanged and is a **page-level branch** in `page.tsx`. Two notes-only columns (0029): `url` (the link) and `note` (a longer body); `name` is the title, `picture_url` the unfurled/photo image. Plus `color` (0035): a preset card background set from select mode ("Markera") — slugs + hex in `src/lib/noteColors.ts`, mirrored by a DB CHECK; tinted cards always render dark text.
 
-- **GOTCHA enforced:** `url`/`note` must be in the `ItemUpdatePatch` whitelist (`itemUpdate.ts`), the `muAddItem` `item.insert` payload (conditional spread — shopping/task payloads byte-unchanged), and the `addItem` dispatch args. Same rule as task fields — miss any and the server write silently no-ops.
+- **GOTCHA enforced:** `url`/`note` must be in the `ItemUpdatePatch` whitelist (`itemUpdate.ts`), the `muAddItem` `item.insert` payload (conditional spread — shopping/task payloads byte-unchanged), and the `addItem` dispatch args. `color` is update-only, so it lives just in the whitelist (which validates the slug). Same rule as task fields — miss any and the server write silently no-ops.
 - **`addItem` merge gate:** the name-merge + cached-category fast path in `addItem` (`actions/items.ts`) runs **only for `kind === 'shopping'`** (one cheap kind read) — notes (and tasks) must never dedupe by name, since titles can repeat or be empty.
 
 Full detail (UI components, link unfurling via `unfurlLink`, no-Gemini/no-history gate, `/lists` rendering) → **`docs/architecture/scrapbook.md`**.
@@ -239,7 +239,7 @@ Six tables. Initial schema in `supabase/migrations/0001_init.sql`; subsequent mi
 
 - `lists` (id, name, owner_id, created_at, kind, last_activity, last_add_at, last_add_by) — `kind` (`'shopping' | 'task' | 'notes'`, default `'shopping'`; `'task'` migration 0025, `'notes'` migration 0029) discriminates grocery vs. task vs. scrapbook lists (see "Task lists" / "Scrapbook (notes) lists" above). `is_shared` was dropped in migration 0012; shared status is now derived from `list_members` having rows. `last_activity` (added in 0017) is a monotonic timestamp bumped by a trigger on every items INSERT/UPDATE/DELETE; it powers the `list_activity` view's sync precheck and **must stay monotonic across deletes**. `last_add_at`/`last_add_by` (added in 0024) are the **add-only** signal for the `/lists` NEW marker — bumped by an INSERT-only trigger (`bump_list_add_activity`), so deletes, edits, clear-shopped, and move-from never raise the marker; only a genuine add (including a move/copy *into* the list) does. `computeUnread` (`src/lib/listsUnread.ts`) reads `last_add_*`, not `last_activity`. Don't conflate the two: `last_activity` = "did anything change?" (sync), `last_add_*` = "was something added?" (marker).
 - `list_members` (list_id, user_id, added_at) — join table for sharing
-- `items` (id, list_id, added_by, name, is_checked, created_at, picture_url, sort_order, quantity, category, measurement, shared_group_id, assignee_id, due_date, url, note) — `assignee_id`/`due_date` (migration 0025) are task-list-only; `url`/`note` (migration 0029) are notes-list-only (all null/ignored for shopping items)
+- `items` (id, list_id, added_by, name, is_checked, created_at, picture_url, sort_order, quantity, category, measurement, shared_group_id, assignee_id, due_date, url, note, color) — `assignee_id`/`due_date` (migration 0025) are task-list-only; `url`/`note` (migration 0029) and `color` (migration 0035) are notes-list-only (all null/ignored for shopping items)
 - `user_item_history` (user_id, name, last_used_at, use_count, category) — autocomplete source
 - `user_preferences` (user_id, theme, list_text_size, category_order, high_contrast, reduce_motion, updated_at) — `theme` is `'light' | 'dark' | 'shoplist' | 'polar' | 'dusk'`
 - `pending_imports` (id, user_id, items jsonb, created_at) — transient store for Web Share Target payloads
@@ -270,5 +270,5 @@ Realtime publication includes `items`, `lists`, and `list_members`. `items` uses
 
 - **`@/...` imports** resolve to `src/...` (Next.js default).
 - **Tailwind v4** — uses `@tailwindcss/postcss`; no `tailwind.config.js`.
-- **Schema changes** go in a new file under `supabase/migrations/` (do not edit `0001_init.sql`). Next migration number is `0035_`.
+- **Schema changes** go in a new file under `supabase/migrations/` (do not edit `0001_init.sql`). Next migration number is `0036_`.
 - **New tables need explicit grants** (Supabase change, 2026-10-30): a migration that creates a table in `public` must also `grant select, insert, update, delete on public.<t> to authenticated, service_role;` — otherwise supabase-js gets "permission denied" (and outbox writes fail). Pattern: `0034_explicit_table_grants.sql`.

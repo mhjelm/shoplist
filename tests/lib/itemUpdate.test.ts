@@ -81,4 +81,14 @@ describe('buildItemUpdatePayload', () => {
       measurement: '500 g',
     })
   })
+
+  it('forwards a preset scrapbook color and clears it on null', () => {
+    expect(buildItemUpdatePayload({ color: 'yellow' })).toEqual({ color: 'yellow' })
+    expect(buildItemUpdatePayload({ color: null })).toEqual({ color: null })
+  })
+
+  it('never forwards a free-form color — unknown values clear it', () => {
+    expect(buildItemUpdatePayload({ color: '#ff0000' })).toEqual({ color: null })
+    expect(buildItemUpdatePayload({ color: 'YELLOW' })).toEqual({ color: null })
+  })
 })

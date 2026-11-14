@@ -122,4 +122,20 @@ describe('NoteCard', () => {
     fireEvent.click(screen.getByLabelText('Edit A saved thought'))
     expect(onEdit).toHaveBeenCalled()
   })
+
+  it('renders a chosen background color with dark, readable text', () => {
+    const { container } = render(<NoteCard item={makeNote({ color: 'green', note: 'body' })} onEdit={vi.fn()} onDelete={vi.fn()} />)
+    const li = container.querySelector('li')!
+    expect(li).toHaveAttribute('data-note-color', 'green')
+    expect(li.style.backgroundColor).not.toBe('')
+    expect(li.className).not.toContain('dark:bg-gray-900')
+    expect(screen.getByText('A saved thought').className).not.toContain('dark:text-gray-100')
+  })
+
+  it('renders the default surface when no (or an unknown) color is set', () => {
+    const { container } = render(<NoteCard item={makeNote({ color: 'chartreuse' })} onEdit={vi.fn()} onDelete={vi.fn()} />)
+    const li = container.querySelector('li')!
+    expect(li).not.toHaveAttribute('data-note-color')
+    expect(li.className).toContain('bg-white')
+  })
 })
