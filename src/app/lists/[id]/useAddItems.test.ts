@@ -205,29 +205,36 @@ describe('useAddItems', () => {
     })
   })
 
-  it('restores input and sets error when extractAddItems returns an error', async () => {
+  // Requirement (2026-12-16): an AI outage (quota, 5xx, offline) must never
+  // block adding — the raw text is added as a plain, uncategorised item.
+  it('still adds the raw text, uncategorised, when extractAddItems returns an error', async () => {
     const { extractAddItems } = await import('./actions')
+    const { muAddItem } = await import('@/lib/sync/mutations')
     vi.mocked(extractAddItems).mockResolvedValue({ error: 'AI failed', items: undefined })
 
     const { result } = renderHook(() => useAddItems(defaultProps))
     act(() => { result.current.handleInputChange('2 mjölk') })
     await act(async () => { await result.current.handleAdd() })
 
-    expect(result.current.addError).toBe('AI failed')
-    expect(result.current.input).toBe('2 mjölk')
+    expect(vi.mocked(muAddItem)).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(muAddItem).mock.calls[0][0]).toMatchObject({ name: '2 mjölk', category: null, list_id: 'list-1' })
+    expect(result.current.addError).toBeNull()
+    expect(result.current.input).toBe('')
     expect(result.current.loading).toBe(false)
   })
 
-  it('restores input and sets error when extractAddItems throws', async () => {
+  it('still adds each comma-separated entry when extractAddItems throws', async () => {
     const { extractAddItems } = await import('./actions')
+    const { muAddItem } = await import('@/lib/sync/mutations')
     vi.mocked(extractAddItems).mockRejectedValue(new Error('network error'))
 
     const { result } = renderHook(() => useAddItems(defaultProps))
-    act(() => { result.current.handleInputChange('3 ägg') })
+    act(() => { result.current.handleInputChange('3 ägg, mjölk') })
     await act(async () => { await result.current.handleAdd() })
 
-    expect(result.current.addError).toBe('network error')
-    expect(result.current.input).toBe('3 ägg')
+    expect(vi.mocked(muAddItem).mock.calls.map(c => c[0].name)).toEqual(['3 ägg', 'mjölk'])
+    expect(result.current.addError).toBeNull()
+    expect(result.current.input).toBe('')
     expect(result.current.loading).toBe(false)
   })
 

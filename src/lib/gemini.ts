@@ -61,8 +61,14 @@ async function callGeminiOnce(
   if (!res.ok) {
     const body = await res.text().catch(() => '')
     log.error('gemini.http_error', { model, status: res.status, error: body.slice(0, 200) })
-    const message = res.status === 429
-      ? 'Gemini API rate limit reached — wait a moment and try again'
+    // 402 (prepaid credits depleted) and 429 "spending cap" are billing
+    // limits, not transient rate limits — "wait a moment" would mislead.
+    const quotaExhausted = res.status === 402
+      || (res.status === 429 && /spending cap|credits|quota/i.test(body))
+    const message = quotaExhausted
+      ? 'AI-tjänstens kvot är slut — AI-funktioner är tillfälligt otillgängliga'
+      : res.status === 429
+      ? 'Gemini är tillfälligt överbelastad (för många anrop) — försök igen om en stund'
       : res.status === 503
         ? 'Gemini är tillfälligt överbelastad — försök igen om en stund'
         : `Gemini HTTP ${res.status}: ${body.slice(0, 200)}`

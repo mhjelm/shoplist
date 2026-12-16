@@ -59,6 +59,7 @@ Client events appear in the **same Vercel Runtime Logs** as server logs, attribu
 | `gemini.http_error` / `gemini.empty_response` / `gemini.parse_failed` | error | gemini.ts | Gemini call failed (no payload dumped) |
 | `gemini.suggest_name_error` | error | upload.ts | image→name Gemini call failed |
 | `categorize.gave_up` | warn | gemini.ts | `categorizeNames` gave up; items fall back to `ovrigt` |
+| `add.extract_fallback_plain` | fallback | useAddItems.ts | digit-bearing add: AI extraction failed (quota/outage/offline) → raw text added as plain, uncategorised items |
 | `extract.*` (`add_items_failed`, `audio_failed`, `tasks_audio_failed`, `note_audio_failed`, `recipe_failed`, `image_http_error`, `image_parse_failed`) | error | import.ts | recipe/list/audio/task-audio/note-audio extraction failed |
 | `unfurl.fetch_failed` | warn | import.ts | scrapbook link-unfurl fetch/parse failed (raw link still saved) |
 | `share.extract_failed` / `share.insert_failed` | warn / error | share/route.ts | Web Share Target extraction or DB insert failed |

@@ -5,6 +5,7 @@ import { dedupeAddBatch } from '@/lib/itemListHelpers'
 import { muAddItem, muUpdateItem } from '@/lib/sync/mutations'
 import { findExistingItem, buildLocalItem } from './itemHelpers'
 import type { Item } from '@/lib/types'
+import { log } from '@/lib/log'
 
 export function useAddItems({
   listId,
@@ -84,8 +85,8 @@ export function useAddItems({
     if (inputRef.current) inputRef.current.style.height = 'auto'
 
     try {
-      if (hasSplit && !hasDigit) {
-        // Plain names — dedupe within the batch then route through the outbox.
+      // Plain names — dedupe within the batch then route through the outbox.
+      const addPlain = async () => {
         for (const { name, quantity } of dedupeAddBatch(splitPlainItems(raw))) {
           const match = findExistingItem(items, name)
           if (match) {
@@ -94,15 +95,28 @@ export function useAddItems({
             await muAddItem(buildLocalItem(listId, name, { quantity }))
           }
         }
-      } else {
-        // Digit-bearing — requires AI extraction on the server. After extraction,
-        // each parsed item goes through the outbox (offline-capable, Dexie-first).
-        const extracted = await extractAddItems(raw)
-        if (extracted.error || !extracted.items) {
-          setAddError(extracted.error ?? 'Kunde inte tolka listan')
-          setInput(previousInput)
-          return
+      }
+
+      // Digit-bearing input needs server-side AI extraction. If the AI is
+      // unavailable (quota, outage, offline) never block the add: fall back to
+      // adding the raw text as plain, uncategorised items.
+      let extracted: Awaited<ReturnType<typeof extractAddItems>> | null = null
+      if (hasDigit) {
+        try {
+          extracted = await extractAddItems(raw)
+        } catch (e) {
+          extracted = { error: e instanceof Error ? e.message : String(e) }
         }
+        if (extracted.error || !extracted.items) {
+          log.fallback('add.extract_fallback_plain', { error: extracted.error ?? 'no items' })
+          extracted = null
+        }
+      }
+
+      if (!extracted?.items) {
+        await addPlain()
+      } else {
+        // Each AI-parsed item goes through the outbox (offline-capable, Dexie-first).
         for (const parsed of extracted.items) {
           const match = findExistingItem(items, parsed.name)
           if (match) {
